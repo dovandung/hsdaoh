@@ -76,13 +76,27 @@ enum crc_config {
 
 #define DEFAULT_MAX_STREAMS		8
 
+/*
+ * The metadata structs must match the firmware byte for byte. On MinGW, GCC
+ * lays structs out the Microsoft way (-mms-bitfields is the default), and
+ * older GCC versions (seen with 5.5.0) then ignore "packed" in part:
+ * metadata_t becomes 308 bytes instead of 306 (2 bytes of padding before
+ * "flags"), so data_cnt and everything after it is read 2 bytes off.
+ * gcc_struct selects GCC's own layout, where packed works.
+ */
+#if defined(__MINGW32__) && defined(__GNUC__) && !defined(__clang__)
+#define HSDAOH_PACKED __attribute__((gcc_struct, packed, aligned(1)))
+#else
+#define HSDAOH_PACKED __attribute__((packed, aligned(1)))
+#endif
+
 typedef struct
 {
 	uint64_t data_cnt;
 	uint32_t srate;
 	uint32_t reserved1;
 	char reserved2[16];
-} __attribute__((packed, aligned(1))) stream_info_t;
+} HSDAOH_PACKED stream_info_t;
 
 typedef struct
 {
@@ -96,7 +110,11 @@ typedef struct
 	uint16_t stream0_format;
 	uint16_t max_streamid;
 	stream_info_t stream_info[DEFAULT_MAX_STREAMS];
-} __attribute__((packed, aligned(1))) metadata_t;
+} HSDAOH_PACKED metadata_t;
+
+/* Stop the build if the compiler does not pack these as the firmware does. */
+typedef char hsdaoh_check_stream_info_size[(sizeof(stream_info_t) == 32) ? 1 : -1];
+typedef char hsdaoh_check_metadata_size[(sizeof(metadata_t) == 50 + 32 * DEFAULT_MAX_STREAMS) ? 1 : -1];
 
 #define FLAG_STREAM_ID_PRESENT	(1 << 0)
 #define FLAG_FORMAT_ID_PRESENT	(1 << 1)
